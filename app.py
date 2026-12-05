@@ -267,17 +267,29 @@ if raw_results and not results:
 
 if results:
     st.subheader(f"Results for “{st.session_state.get('last_query', '')}”")
-    st.caption(f"Showing individual tracks up to {max_len} min.")
-    st.dataframe(
-        [{k: r[k] for k in ("title", "uploader", "duration")} for r in results],
-        width="stretch",
-        hide_index=True,
-        alt="Search results with title, uploader and duration",
-    )
+    st.caption(f"Showing individual tracks up to {max_len} min. Preview any track before downloading.")
 
-    labels = [f"{i + 1}. {r['title']}" for i, r in enumerate(results)]
-    default = st.session_state.get("selected", [])
-    selected = st.multiselect("Pick tracks to download", labels, default=default, key="selected")
+    sel_indices: list[int] = []
+    for i, r in enumerate(results):
+        with st.container(border=True):
+            row = st.container(horizontal=True, vertical_alignment="top")
+            with row:
+                info = st.container()
+                with info:
+                    st.markdown(f"**{r['title']}**")
+                    st.caption(f"{r['uploader']}  •  {r['duration']}")
+                pick = st.container()
+                with pick:
+                    if st.checkbox("Select", key=f"sel_{i}"):
+                        sel_indices.append(i)
+            ex = st.expander(":material/play_circle:  Preview", on_change="rerun")
+            if ex.open:
+                with ex:
+                    try:
+                        st.video(r["url"])
+                    except Exception:
+                        pass
+                    st.markdown(f"[Open on YouTube]({r['url']})")
 
     with st.container(horizontal=True, vertical_alignment="bottom"):
         dl = st.button("Download selected", icon=":material/download:", type="primary", width="stretch")
@@ -293,16 +305,15 @@ if results:
         if target_dir is None or not target_dir.exists():
             st.error("Download folder does not exist. Fix it in Manage app.")
         else:
-            targets = labels if allbtn else selected
+            targets = list(range(len(results))) if allbtn else sel_indices
             if not targets:
                 st.info("Select at least one track.")
             else:
                 bar = st.progress(0.0, text="Starting…")
                 done, failed = 0, []
-                for i, label in enumerate(targets, 1):
-                    idx = int(label.split(".", 1)[0]) - 1
+                for n, idx in enumerate(targets, 1):
                     r = results[idx]
-                    bar.progress(i / len(targets), text=f"Downloading {r['title']}…")
+                    bar.progress(n / len(targets), text=f"Downloading {r['title']}…")
                     try:
                         path = download_one(r["url"], out_dir, quality)
                         if path and path.exists():
