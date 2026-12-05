@@ -13,7 +13,10 @@ import streamlit as st
 
 import licensing
 
-DEFAULT_DIR = str(Path.home() / "OneDrive" / "Desktop" / "mp 3")
+if os.name == "nt":
+    DEFAULT_DIR = str(Path.home() / "OneDrive" / "Desktop" / "mp 3")
+else:
+    DEFAULT_DIR = str(Path.home() / "Music")
 QUALITIES = {"Best (V0)": "0", "High (192k)": "192", "Standard (128k)": "128"}
 LICENSE_FILE = Path(os.environ.get("APPDATA", str(Path.home()))) / "MusicDownloader" / "license.txt"
 
@@ -247,7 +250,13 @@ if results:
         allbtn = st.button("Download all", icon=":material/download_done:", width="stretch")
 
     if dl or allbtn:
-        if not out_dir or not Path(out_dir).exists():
+        target_dir = Path(out_dir) if out_dir else None
+        try:
+            if target_dir is not None:
+                target_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            target_dir = None
+        if target_dir is None or not target_dir.exists():
             st.error("Download folder does not exist. Fix it in the sidebar.")
         else:
             targets = labels if allbtn else selected
