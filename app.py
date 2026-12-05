@@ -282,7 +282,7 @@ if results:
                 with pick:
                     if st.checkbox("Select", key=f"sel_{i}"):
                         sel_indices.append(i)
-            ex = st.expander(":material/play_circle:  Preview", on_change="rerun")
+            ex = st.expander(":material/play_circle:  Preview", on_change="rerun", key=f"prev_{i}")
             if ex.open:
                 with ex:
                     try:
