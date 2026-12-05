@@ -147,6 +147,37 @@ def download_one(url: str, out_dir: str, quality: str) -> Path:
 
 st.set_page_config(page_title="Magic Music", page_icon=LOGO)
 
+st.html(
+    """
+    <style>
+    .stApp { background:
+        radial-gradient(1200px 600px at 80% -10%, rgba(0,140,255,0.18), transparent 60%),
+        radial-gradient(900px 500px at 0% 110%, rgba(0,120,255,0.12), transparent 60%),
+        linear-gradient(180deg, #05070E 0%, #070B16 100%); }
+    h1, h2, h3 { color: #E9C766 !important;
+        text-shadow: 0 0 18px rgba(0,150,255,0.25); letter-spacing: .3px; }
+    .mm-title { font-size: 2.1rem; font-weight: 800;
+        background: linear-gradient(90deg,#F4E08A,#D4AF37 55%,#B8860B);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        text-shadow: 0 0 22px rgba(0,160,255,0.35); margin:0; line-height:1.1; }
+    .mm-sub { color:#7FB4FF; font-weight:600; letter-spacing:.5px; }
+    .mm-tag { color:#9AA7C7; font-style: italic; }
+    .stButton button { border:1px solid rgba(0,170,255,0.5); box-shadow:0 0 14px rgba(0,150,255,0.25); }
+    .stButton button[kind="primary"], button[kind="primary"] {
+        background: linear-gradient(90deg,#F4E08A,#D4AF37 60%,#B8860B) !important;
+        color:#1A1400 !important; border:none !important; font-weight:700 !important;
+        box-shadow:0 0 18px rgba(212,175,55,0.45) !important; }
+    [data-testid="stWidgetLabel"] label, .stMultiSelect label { color:#FF5A5A !important; }
+    .stTextInput input, .stSelectbox div[data-baseweb="select"] > div {
+        background:#0E1524 !important; border:1px solid rgba(0,170,255,0.35) !important; color:#E8E8E8 !important; }
+    [data-testid="stBaseSlider"] { box-shadow:0 0 10px rgba(0,150,255,0.15); }
+    .stSuccess { background:rgba(0,200,120,0.12); border:1px solid rgba(0,200,120,0.5); color:#39E58C !important; }
+    .stProgress > div > div > div { background:linear-gradient(90deg,#00A0FF,#39E58C) !important; }
+    section[data-testid="stSidebar"] { background:#070B16; border-right:1px solid rgba(0,170,255,0.25); }
+    </style>
+    """
+)
+
 if not st.session_state.get("activated"):
     saved = load_license()
     if saved:
@@ -194,17 +225,20 @@ if not st.session_state.get("activated"):
                 st.error("Invalid activation code.")
     st.stop()
 
-st.title("Magic Music")
-st.caption("Search by keyword — try “popular pop”, “80s”, “90s”, or “greatest hits”.")
+with st.container():
+    c1, c2 = st.columns([1, 7], vertical_alignment="center")
+    with c1:
+        st.image(LOGO, width=120, alt="Magic Music logo")
+    with c2:
+        st.markdown('<div class="mm-title">Magic Music</div>', unsafe_allow_html=True)
+        st.markdown('<span class="mm-sub">by Merqanta</span>', unsafe_allow_html=True)
+        st.markdown('<span class="mm-tag">Music • Faith • Inspiration</span>', unsafe_allow_html=True)
 
-with st.sidebar:
-    st.header("Settings")
-    out_dir = st.text_input("Download folder", value=DEFAULT_DIR, key="out_dir")
-    quality_label = st.selectbox("Audio quality", list(QUALITIES), key="quality")
-    quality = QUALITIES[quality_label]
-    max_len = st.slider("Max song length (minutes)", min_value=3, max_value=30, value=10, step=1,
-                        help="Longer videos (full albums / compilations) are hidden.")
-    st.caption("Downloads individual tracks from YouTube and converts each to MP3 via yt-dlp + ffmpeg.")
+out_dir = st.session_state.get("out_dir", DEFAULT_DIR)
+max_len = st.session_state.get("max_len", 10)
+quality = QUALITIES[st.session_state.get("quality", "Best (V0)")]
+
+st.caption("Search by keyword — popular pop, 80s, 90s, greatest hits.")
 
 with st.form("search_form", border=False):
     query = st.text_input(
@@ -229,7 +263,7 @@ raw_results = st.session_state.get("results", [])
 results = [r for r in raw_results if r.get("seconds", 0) <= max_len * 60]
 
 if raw_results and not results:
-    st.info(f"All matches were longer than {max_len} min. Raise the limit in the sidebar.")
+    st.info(f"All matches were longer than {max_len} min. Raise the limit in Manage app.")
 
 if results:
     st.subheader(f"Results for “{st.session_state.get('last_query', '')}”")
@@ -257,7 +291,7 @@ if results:
         except OSError:
             target_dir = None
         if target_dir is None or not target_dir.exists():
-            st.error("Download folder does not exist. Fix it in the sidebar.")
+            st.error("Download folder does not exist. Fix it in Manage app.")
         else:
             targets = labels if allbtn else selected
             if not targets:
@@ -285,3 +319,13 @@ if results:
                             st.write(f"- {f}")
 else:
     st.info("Search for something to get started.")
+
+with st.container(horizontal=True, horizontal_alignment="right"):
+    with st.expander("Manage app", icon=":material/tune:"):
+        st.text_input("Download folder", value=DEFAULT_DIR, key="out_dir")
+        st.selectbox("Audio quality", list(QUALITIES), key="quality")
+        st.slider("Max song length (minutes)", min_value=3, max_value=30, value=10, step=1,
+                  key="max_len",
+                  help="Longer videos (full albums / compilations) are hidden.")
+        st.caption("Magic Music by Merqanta — individual tracks via yt-dlp + ffmpeg.")
+
