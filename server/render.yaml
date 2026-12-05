@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: music-license-server
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -b 0.0.0.0:$PORT server:app
+    envVars:
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: DB_PATH
+        value: /var/data/codes.db
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1

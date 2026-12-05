@@ -1,0 +1,37 @@
+MUSIC DOWNLOADER — SETUP GUIDE
+================================
+
+PART A — Deploy the license server (one time, free)
+---------------------------------------------------
+You need a free Render.com account.
+
+1. Go to https://render.com and sign up.
+2. Click "New +" -> "Web Service" -> "Public Git repository".
+   (Or upload the "server" folder to a new GitHub repo and pick it.)
+3. If asked to connect a repo, create a new empty repo on GitHub and
+   upload the contents of the "server" folder into it.
+4. Settings:
+   - Runtime: Python
+   - Build command:  pip install -r requirements.txt
+   - Start command:  gunicorn -b 0.0.0.0:$PORT server:app
+   - Add environment variable:  ADMIN_TOKEN = (any password you choose)
+   - Add a Disk: name=data, mount path=/var/data, size=1 GB
+   - Add environment variable:  DB_PATH = /var/data/codes.db
+5. Click "Create Web Service". Wait until it shows "Live".
+6. Copy the service URL, e.g. https://music-license-server.onrender.com
+
+PART B — Point the app at your server
+-------------------------------------
+In the Music Downloader install folder, create a text file named:
+    server_url.txt
+and paste your Render URL into it (just the URL). Save.
+(No need to rebuild — the app reads this file each launch.)
+
+PART C — Issue codes to buyers
+------------------------------
+Run generate_codes.py (in the music_downloader folder) with the number
+of codes you want, e.g.:   python generate_codes.py 10
+Each printed MUSIC-... code is single-use. Give one to each paying buyer.
+A code works on ONE device only; a second device gets "already used".
+
+That's it. The app now requires a valid, unused code to open.

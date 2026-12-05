@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Build artifacts
+build/
+dist/
+installer/
+*.spec
+
+# Local data / secrets
+*.db
+server_url.txt
+license.txt
+.env
+
+# OS
+Thumbs.db
+Desktop.ini
