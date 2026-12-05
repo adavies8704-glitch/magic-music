@@ -174,6 +174,16 @@ st.html(
     .stSuccess { background:rgba(0,200,120,0.12); border:1px solid rgba(0,200,120,0.5); color:#39E58C !important; }
     .stProgress > div > div > div { background:linear-gradient(90deg,#00A0FF,#39E58C) !important; }
     section[data-testid="stSidebar"] { background:#070B16; border-right:1px solid rgba(0,170,255,0.25); }
+    @media (max-width: 640px) {
+      .mm-title { font-size: 1.6rem !important; }
+      .stButton button { min-height: 46px !important; font-size: 15px !important; }
+      .stTextInput input, .stSelectbox div[data-baseweb="select"] > div { min-height: 46px !important; }
+      [data-testid="stWidgetLabel"] label { font-size: 14px !important; }
+      .stMultiSelect, .stCheckbox { min-height: 44px !important; }
+      [data-testid="stVerticalBlock"] { gap: 0.4rem !important; }
+      .stProgress { margin: 6px 0 !important; }
+      h1, h2, h3 { font-size: 1.15rem !important; }
+    }
     </style>
     """
 )
@@ -225,11 +235,9 @@ if not st.session_state.get("activated"):
                 st.error("Invalid activation code.")
     st.stop()
 
-with st.container():
-    c1, c2 = st.columns([1, 7], vertical_alignment="center")
-    with c1:
-        st.image(LOGO, width=120, alt="Magic Music logo")
-    with c2:
+with st.container(horizontal=True, vertical_alignment="center"):
+    st.image(LOGO, width=110, alt="Magic Music logo")
+    with st.container():
         st.markdown('<div class="mm-title">Magic Music</div>', unsafe_allow_html=True)
         st.markdown('<span class="mm-sub">by Merqanta</span>', unsafe_allow_html=True)
         st.markdown('<span class="mm-tag">Music • Faith • Inspiration</span>', unsafe_allow_html=True)
