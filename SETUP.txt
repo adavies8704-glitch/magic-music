@@ -1,37 +1,37 @@
-MUSIC DOWNLOADER — SETUP GUIDE
-================================
+MAGIC MUSIC — SUBSCRIPTION SETUP (FREE HOST: RENDER)
+====================================================
+Each activation code is a subscription. First use starts the clock
+(default 30 days). When it expires the app asks for a new code. You can
+extend any subscription from the admin page.
 
-PART A — Deploy the license server (one time, free)
----------------------------------------------------
-You need a free Render.com account.
+PART A — Deploy the subscription server (free, one time)
+--------------------------------------------------------
+1. Create a free account at https://render.com
+2. New -> Web Service -> connect a GitHub repo containing the "server"
+   folder (upload server/ to a repo, e.g. magic-music-server).
+3. Settings:
+     Runtime: Python
+     Build:  pip install -r requirements.txt
+     Start:  gunicorn -b 0.0.0.0:$PORT server:app
+   Environment variables:
+     ADMIN_TOKEN = (a password you choose)
+     PLAN_DAYS   = 30
+     DB_PATH     = /var/data/codes.db
+   Add a Disk: name=data, mount=/var/data, size=1 GB
+4. Create. When "Live", copy the URL (e.g. https://music-subscription-server.onrender.com)
 
-1. Go to https://render.com and sign up.
-2. Click "New +" -> "Web Service" -> "Public Git repository".
-   (Or upload the "server" folder to a new GitHub repo and pick it.)
-3. If asked to connect a repo, create a new empty repo on GitHub and
-   upload the contents of the "server" folder into it.
-4. Settings:
-   - Runtime: Python
-   - Build command:  pip install -r requirements.txt
-   - Start command:  gunicorn -b 0.0.0.0:$PORT server:app
-   - Add environment variable:  ADMIN_TOKEN = (any password you choose)
-   - Add a Disk: name=data, mount path=/var/data, size=1 GB
-   - Add environment variable:  DB_PATH = /var/data/codes.db
-5. Click "Create Web Service". Wait until it shows "Live".
-6. Copy the service URL, e.g. https://music-license-server.onrender.com
+PART B — Point the app at the server
+------------------------------------
+In the Magic Music install folder, create a file named server_url.txt
+and paste the Render URL. (For the hosted web app, add the same as an
+environment variable LICENSE_SERVER, or commit server_url.txt.)
 
-PART B — Point the app at your server
--------------------------------------
-In the Music Downloader install folder, create a text file named:
-    server_url.txt
-and paste your Render URL into it (just the URL). Save.
-(No need to rebuild — the app reads this file each launch.)
+PART C — Issue codes / manage subscriptions
+-------------------------------------------
+- Generate codes with CodeGenerator (or POST /admin/generate).
+- Open https://YOUR-SERVER.onrender.com/admin, enter ADMIN_TOKEN:
+    * see every code: pending / ACTIVE / EXPIRED and its expiry date
+    * click "+30 days" to renew a subscription
+- A code locks to the first device; a second device is refused.
 
-PART C — Issue codes to buyers
-------------------------------
-Run generate_codes.py (in the music_downloader folder) with the number
-of codes you want, e.g.:   python generate_codes.py 10
-Each printed MUSIC-... code is single-use. Give one to each paying buyer.
-A code works on ONE device only; a second device gets "already used".
-
-That's it. The app now requires a valid, unused code to open.
+That's it — Magic Music is now subscription-based.

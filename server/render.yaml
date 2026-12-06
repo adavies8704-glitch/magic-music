@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: music-license-server
+    name: music-subscription-server
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
@@ -8,6 +8,8 @@ services:
     envVars:
       - key: ADMIN_TOKEN
         generateValue: true
+      - key: PLAN_DAYS
+        value: "30"
       - key: DB_PATH
         value: /var/data/codes.db
     disk:
