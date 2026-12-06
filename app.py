@@ -7,6 +7,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import streamlit as st
@@ -76,17 +77,54 @@ def activate_online(code: str) -> dict:
         return {"ok": False, "reason": "network", "detail": str(exc)}
 
 
-def load_license() -> str:
+ACTIVATION_DAYS = 30
+HISTORY_FILE = LICENSE_FILE.parent / "used_codes.txt"
+
+
+def load_license() -> tuple[str, str]:
     try:
-        return LICENSE_FILE.read_text(encoding="utf-8").strip()
+        raw = LICENSE_FILE.read_text(encoding="utf-8").strip()
     except OSError:
-        return ""
+        return "", ""
+    if "|" in raw:
+        code, date = raw.split("|", 1)
+        return code.strip(), date.strip()
+    return raw, ""
 
 
 def save_license(code: str) -> None:
     try:
         LICENSE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        LICENSE_FILE.write_text(code.strip(), encoding="utf-8")
+        stamp = datetime.now(timezone.utc).isoformat()
+        LICENSE_FILE.write_text(f"{code.strip()}|{stamp}", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def license_active(code: str, date: str) -> bool:
+    if not code or not date:
+        return False
+    try:
+        activated = datetime.fromisoformat(date)
+    except ValueError:
+        return False
+    if activated.tzinfo is None:
+        activated = activated.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - activated).days < ACTIVATION_DAYS
+
+
+def load_history() -> list[str]:
+    try:
+        return [ln.strip() for ln in HISTORY_FILE.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    except OSError:
+        return []
+
+
+def add_history(code: str) -> None:
+    try:
+        HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with HISTORY_FILE.open("a", encoding="utf-8") as fh:
+            fh.write(code + "\n")
     except OSError:
         pass
 
@@ -214,17 +252,16 @@ st.html(
     """
 )
 
-if not st.session_state.get("activated"):
-    saved = load_license()
-    if saved:
-        if ONLINE:
-            res = activate_online(saved)
-            if res.get("ok"):
-                st.session_state["activated"] = True
-            elif res.get("reason") == "used_other_device":
-                st.session_state["blocked"] = True
-        elif offline_valid(saved):
+saved_code, saved_date = load_license()
+if not st.session_state.get("activated") and saved_code and license_active(saved_code, saved_date):
+    if ONLINE:
+        res = activate_online(saved_code)
+        if res.get("ok"):
             st.session_state["activated"] = True
+        elif res.get("reason") == "used_other_device":
+            st.session_state["blocked"] = True
+    else:
+        st.session_state["activated"] = True
 
 if st.session_state.get("blocked"):
     st.title("Magic Music")
@@ -233,32 +270,44 @@ if st.session_state.get("blocked"):
 
 if not st.session_state.get("activated"):
     st.title("Magic Music")
-    st.caption("Enter your activation code to continue.")
+    expired = bool(saved_code) and not license_active(saved_code, saved_date)
+    if expired:
+        st.warning("Your 30-day access has expired. Enter a new activation code to continue.",
+                   icon=":material/schedule:")
+    else:
+        st.caption("Enter your activation code to continue (valid for 30 days).")
     with st.form("activate_form", border=False):
         entered = st.text_input("Activation code", key="license_input",
                                 placeholder="MUSIC-123456-XXXX-XXXX-XXXXX")
         go = st.form_submit_button("Activate", icon=":material/key:", type="primary", key="activate_btn")
     if go:
         code = entered.strip().upper()
-        if ONLINE:
-            res = activate_online(code)
-            if res.get("ok"):
-                save_license(code)
-                st.session_state["activated"] = True
-                st.rerun()
-            elif res.get("reason") == "used_other_device":
-                st.error("This code was already used on another device.")
-            elif res.get("reason") == "network":
-                st.error("Could not reach the activation server. Check your internet and try again.")
-            else:
-                st.error("Invalid activation code.")
+        if code == saved_code:
+            st.error("This code has expired. Please enter a new code.")
+        elif code in load_history():
+            st.error("This code has already been used. Please enter a new code.")
         else:
-            if offline_valid(code):
-                save_license(code)
-                st.session_state["activated"] = True
-                st.rerun()
+            if ONLINE:
+                res = activate_online(code)
+                if res.get("ok"):
+                    save_license(code)
+                    add_history(code)
+                    st.session_state["activated"] = True
+                    st.rerun()
+                elif res.get("reason") == "used_other_device":
+                    st.error("This code was already used on another device.")
+                elif res.get("reason") == "network":
+                    st.error("Could not reach the activation server. Check your internet and try again.")
+                else:
+                    st.error("Invalid activation code.")
             else:
-                st.error("Invalid activation code.")
+                if offline_valid(code):
+                    save_license(code)
+                    add_history(code)
+                    st.session_state["activated"] = True
+                    st.rerun()
+                else:
+                    st.error("Invalid activation code.")
     st.stop()
 
 with st.container(horizontal=True, vertical_alignment="center"):
