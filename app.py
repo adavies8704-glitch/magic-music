@@ -127,7 +127,31 @@ def search_music(query: str, count: int) -> list[dict]:
     return out
 
 
-def download_one(url: str, out_dir: str, quality: str) -> Path:
+def pitch_shift(path: Path, semitones: int) -> Path:
+    if semitones == 0 or not path.exists():
+        return path
+    factor = 2 ** (semitones / 12)
+    suffix = f" [key {semitones:+d}]"
+    out = path.with_name(path.stem + suffix + ".mp3")
+    af = (
+        f"aresample=44100,asetrate=44100*{factor:.6f},"
+        f"atempo={1 / factor:.6f},aresample=44100"
+    )
+    cmd = [
+        "ffmpeg", "-y", "-i", str(path), "-af", af,
+        "-c:a", "libmp3lame", "-b:a", "320k", str(out),
+    ]
+    result = _run(cmd, timeout=600)
+    if out.exists() and out.stat().st_size > 0:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        return out
+    return path
+
+
+def download_one(url: str, out_dir: str, quality: str, semitones: int = 0) -> Path:
     out_tmpl = str(Path(out_dir) / "%(title)s.%(ext)s")
     before = set(Path(out_dir).glob("*.mp3"))
     cmd = [
@@ -140,9 +164,11 @@ def download_one(url: str, out_dir: str, quality: str) -> Path:
     _run(cmd, timeout=600)
     new = set(Path(out_dir).glob("*.mp3")) - before
     if new:
-        return max(new, key=lambda p: p.stat().st_mtime)
-    files = sorted(Path(out_dir).glob("*.mp3"), key=lambda p: p.stat().st_mtime)
-    return files[-1] if files else Path()
+        path = max(new, key=lambda p: p.stat().st_mtime)
+    else:
+        files = sorted(Path(out_dir).glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+        path = files[-1] if files else Path()
+    return pitch_shift(path, semitones)
 
 
 st.set_page_config(page_title="Magic Music", page_icon=LOGO)
@@ -245,6 +271,7 @@ with st.container(horizontal=True, vertical_alignment="center"):
 out_dir = st.session_state.get("out_dir", DEFAULT_DIR)
 max_len = st.session_state.get("max_len", 10)
 quality = QUALITIES[st.session_state.get("quality", "Best (V0)")]
+keychange = st.session_state.get("keychange", 0)
 
 st.caption("Search by keyword — popular pop, 80s, 90s, greatest hits.")
 
@@ -323,7 +350,7 @@ if results:
                     r = results[idx]
                     bar.progress(n / len(targets), text=f"Downloading {r['title']}…")
                     try:
-                        path = download_one(r["url"], out_dir, quality)
+                        path = download_one(r["url"], out_dir, quality, keychange)
                         if path and path.exists():
                             done += 1
                         else:
@@ -331,7 +358,8 @@ if results:
                     except Exception as exc:  # noqa: BLE001
                         failed.append(f"{r['title']} ({exc})")
                 bar.empty()
-                st.success(f"Downloaded {done}/{len(targets)} to {out_dir}")
+                key_txt = f" in key {keychange:+d}" if keychange else ""
+                st.success(f"Downloaded {done}/{len(targets)}{key_txt} to {out_dir}")
                 if failed:
                     with st.expander(f"{len(failed)} failed"):
                         for f in failed:
@@ -346,5 +374,8 @@ with st.container(horizontal=True, horizontal_alignment="right"):
         st.slider("Max song length (minutes)", min_value=3, max_value=30, value=10, step=1,
                   key="max_len",
                   help="Longer videos (full albums / compilations) are hidden.")
+        st.slider("Key change (semitones)", min_value=-5, max_value=5, value=0, step=1,
+                  key="keychange",
+                  help="Pitch-shift downloads. 0 = original key. -5 lower, +5 higher.")
         st.caption("Magic Music by Merqanta — individual tracks via yt-dlp + ffmpeg.")
 
